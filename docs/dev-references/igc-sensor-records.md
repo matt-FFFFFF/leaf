@@ -70,8 +70,8 @@ Offsets are zero-based within the payload **after `LXLV`**.
 
 The S offsets are: type 0, uptime 1-8, g-load 9-12. G-load is an unsigned integer in
 **0.001 g** units. There is no flags field. G-load `FFFF` denotes a missing/unavailable
-value, not a physical measurement. The IGC VAR field is unchanged, including its existing
-`000` representation for unavailable climb.
+value, not a physical measurement. Unavailable climb is still written as zero in the IGC VAR
+field.
 
 A clock anchor precedes the first B/S pair, repeats at least hourly when GPS records are
 available, and is refreshed if the GPS/uptime offset changes by more than two seconds.
@@ -129,5 +129,6 @@ are outside that steady-state comparison. Verbose per-second diagnostic logging 
 
 Logbook maximum climb and sink use the same **fixed one-second Kalman-climb moving average**
 sampled by IGC, independent of Sensitivity and Climb Avg settings. JSON retains cm/s
-precision; the existing three-character IGC VAR field rounds to 0.1 m/s and is limited
-to -9.9 through +99.9 m/s. Those representation limits are unchanged.
+precision; the four-character IGC VAR field rounds to 0.1 m/s and is limited to -99.9 through
++999.9 m/s. Files written before this change have a three-character VAR field, limited to -9.9
+through +99.9 m/s, so readers must take its width from the I record.

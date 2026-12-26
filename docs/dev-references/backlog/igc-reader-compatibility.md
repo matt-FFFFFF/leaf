@@ -90,7 +90,7 @@ I-record offsets. Keep valid zero measurements distinguishable from unavailable 
 | --- | --- |
 | H/B FXA accuracy | Reconcile the nominal 2 m CEP header and HDOP-derived fix estimate with the standard's approximately 95% accuracy meaning. Use a defensible accuracy source and handle invalid estimates explicitly. |
 | I/B GSP, TRT, WDI, WSP | Keep the appropriate standard codes and intended km/h/degrees units. Verify field scaling, precision and freshness through actual reader imports before changing widths. |
-| I/B VAR | Widen or otherwise revise the three-character field so sink below -9.9 m/s is not clipped. Retain the correct uncompensated-vario meaning and update I offsets and all dependent readers/tests together. |
+| I/B VAR | The field is now four characters wide, so sink below -9.9 m/s is no longer clipped. Verify that target readers take the width from the I record and import the sign and scale correctly. |
 | B fix validity and outages | Distinguish 2D, 3D and lost fixes using coherent GNSS inputs. Investigate continuing pressure-altitude records with V validity, last known coordinates, the prescribed unavailable GNSS altitude and an accurate UTC clock during outages. Do not invent new positions. |
 | J/K OAT and HUM | Verify actual imports, signs, decimal precision, timestamp association, cadence and unavailable-data handling in target readers. Standard codes alone do not establish that a reader displays the fields. |
 | C task declarations | Decide when navigation context constitutes an intentional pre-flight task declaration. Current context can include a remembered or sole loaded route. Review conventional point ordering, role mapping, descriptions, turnpoint counts and one-point routes. |

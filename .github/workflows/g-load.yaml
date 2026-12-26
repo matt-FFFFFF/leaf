@@ -18,6 +18,8 @@ jobs:
           /tmp/g-load-launch
           g++ -std=c++17 -Wall -Wextra -Isrc/vario sim/tests/igc_sensor_log.cpp -o /tmp/igc-sensors
           /tmp/igc-sensors
+          g++ -std=c++17 -Wall -Wextra -Isrc/vario sim/tests/igc_climb_rate.cpp -o /tmp/igc-climb-rate
+          /tmp/igc-climb-rate
       - name: Check IGC sensor reader compatibility
         run: python3 -m unittest discover -s sim/tests -p test_igc_sensors.py
   igc-integration:

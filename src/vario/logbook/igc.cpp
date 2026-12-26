@@ -6,6 +6,7 @@
 #include "Arduino.h"
 #include "ArduinoJson.h"
 #include "FS.h"
+#include "igc_climb_rate.h"
 #include "instruments/ambient.h"
 #include "instruments/baro.h"
 #include "instruments/gps.h"
@@ -201,17 +202,10 @@ namespace {
   }
 
   String varioField() {
-    if (!baro.climbRate1SecAverageValid()) return "000";
+    if (!baro.climbRate1SecAverageValid()) return igc_climb_rate::UNAVAILABLE;
 
-    const int32_t climbRateCms = baro.climbRate1SecAverage();
-    const int32_t climbTenthsMps =
-        climbRateCms >= 0 ? (climbRateCms + 5) / 10 : -((-climbRateCms + 5) / 10);
-    char buf[5];
-    if (climbTenthsMps >= 0) {
-      snprintf(buf, sizeof(buf), "%03ld", constrain(climbTenthsMps, 0L, 999L));
-    } else {
-      snprintf(buf, sizeof(buf), "-%02ld", constrain(-climbTenthsMps, 0L, 99L));
-    }
+    char buf[igc_climb_rate::WIDTH + 1];
+    igc_climb_rate::format(baro.climbRate1SecAverage(), buf);
     return String(buf);
   }
 
@@ -406,9 +400,10 @@ bool Igc::startFlight() {
   logger.time_zone = static_cast<const char*>(nullptr);
 
   // Log the I record for the extension values appended to each B fix record.
-  const IRecordExtension extensions[] = {IRecordExtension(3, "FXA"), IRecordExtension(3, "GSP"),
-                                         IRecordExtension(3, "TRT"), IRecordExtension(3, "WDI"),
-                                         IRecordExtension(3, "WSP"), IRecordExtension(3, "VAR")};
+  const IRecordExtension extensions[] = {
+      IRecordExtension(3, "FXA"), IRecordExtension(3, "GSP"),
+      IRecordExtension(3, "TRT"), IRecordExtension(3, "WDI"),
+      IRecordExtension(3, "WSP"), IRecordExtension(igc_climb_rate::WIDTH, "VAR")};
   logger.writeIRecord(sizeof(extensions) / sizeof(extensions[0]), extensions);
   recordOutput_.println(IgcAmbientLog::DECLARATION);
   char config[73];
