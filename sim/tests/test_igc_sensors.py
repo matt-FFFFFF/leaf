@@ -1,7 +1,7 @@
 """Reader compatibility and rejection checks for IGC sensor records."""
 import unittest
 
-from check_g_load_igc import check_sensors
+from check_g_load_igc import check_sensors, climb_rate_field
 
 
 class SensorRecordsTest(unittest.TestCase):
@@ -30,6 +30,19 @@ class SensorRecordsTest(unittest.TestCase):
                         b"K1300000018.0FFF", b"K1300000204.8065.4"):
             with self.subTest(ambient=ambient), self.assertRaises(AssertionError):
                 check_sensors(self.records(ambient=ambient), "invalid.igc")
+
+    def test_climb_rate_width_comes_from_the_i_record(self):
+        b_record = b"B1300004730000N01112000EA0120001200004050090000000"
+        for declaration, var, expected in ((b"I063638FXA3941GSP4244TRT4547WDI4850WSP5153VAR", b"-99", -99),
+                                           (b"I063638FXA3941GSP4244TRT4547WDI4850WSP5154VAR", b"-150", -150)):
+            with self.subTest(var=var):
+                line = b_record + var
+                self.assertEqual(int(line[climb_rate_field([declaration])]), expected)
+                lines = [declaration] + self.records()
+                lines[lines.index(next(l for l in lines if l.startswith(b"B")))] = line
+                check_sensors(lines, "width.igc")
+                with self.assertRaises(AssertionError):
+                    check_sensors([l + b"0" if l == line else l for l in lines], "too-long.igc")
 
     def test_versioned_sensor_lengths(self):
         for version, sample in ((1, b"LXLVS000005DC04D2"), (2, b"LXLVS000005DC04D2F85")):

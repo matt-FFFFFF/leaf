@@ -40,6 +40,16 @@ def check(path):
     print(f"Verified compact diagnostics, {len(events)} event records and IGC checksum: {path}")
 
 
+def climb_rate_field(lines):
+    """Position of VAR from the I record: three characters in older files, four in current ones."""
+    for line in lines:
+        if line.startswith(b"I"):
+            for offset in range(3, 3 + 7 * int(line[1:3]), 7):
+                if line[offset + 4:offset + 7] == b"VAR":
+                    return slice(int(line[offset:offset + 2]) - 1, int(line[offset + 2:offset + 4]))
+    return slice(50, 53)
+
+
 def check_sensors(lines, path):
     declarations = [line for line in lines if line.startswith(b"LXLVSENSOR ")]
     assert len(declarations) == 1, "Expected one sensor schema declaration"
@@ -55,12 +65,16 @@ def check_sensors(lines, path):
     anchored = False
     pending_fix = False
     climb_values = []
+    climb_field = climb_rate_field(lines)
+    climb_width = climb_field.stop - climb_field.start
+    climb_limits = -(10 ** (climb_width - 1) - 1) / 10, (10 ** climb_width - 1) / 10
 
     for line in lines:
         if line.startswith(b"B"):
             assert not pending_fix, "B record without associated sensor record"
             pending_fix = True
-            climb_values.append(int(line[50:53]) / 10)
+            assert len(line) == climb_field.stop, line
+            climb_values.append(int(line[climb_field]) / 10)
         elif line.startswith(b"K"):
             assert version_2
             assert re.fullmatch(rb"K[0-9]{6}(?:[0-9]{4}|-[0-9]{3})\.[0-9][0-9]{3}\.[0-9]", line), line
@@ -97,8 +111,8 @@ def check_sensors(lines, path):
                 if value is not None:
                     assert any(abs(g / 1000 - value) <= .00051 for g in g_values)
             if climb_values:
-                assert abs(max(0, max(climb_values)) - min(99.9, metrics["max_climb_rate_mps"])) <= .051
-                assert abs(min(0, min(climb_values)) - max(-9.9, metrics["max_sink_rate_mps"])) <= .051
+                assert abs(max(0, max(climb_values)) - min(climb_limits[1], metrics["max_climb_rate_mps"])) <= .051
+                assert abs(min(0, min(climb_values)) - max(climb_limits[0], metrics["max_sink_rate_mps"])) <= .051
         assert matched, "No paired simulator logbook JSON found"
     print(f"Verified {samples} independent sensor records without eligibility metadata")
 
