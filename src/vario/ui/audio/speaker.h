@@ -43,6 +43,10 @@ class Speaker : private StateAssertMixin<Speaker> {
   // Update the sound the vario plays according to climb/sink rate in cm/s
   void updateVarioNote(int32_t verticalRate);
 
+  // Stop the vario sound because there is no valid climb rate to play.  A rate of 0 is a real
+  // reading and may keep an active climb tone going, so it must not be used for this.
+  void silenceVario();
+
   // Temporarily replace live barometer input with a smooth 0 -> target -> 0 test sweep.
   void startVarioTest(int32_t targetVerticalRate);
   static constexpr uint32_t varioTestRampMs() { return 15000; }
@@ -78,6 +82,7 @@ class Speaker : private StateAssertMixin<Speaker> {
 
   // notes we should play, and if we're currently playing
   note::note_t varioNote_ = note::NONE;   // note to play for vario beeps
+  bool climbToneActive_ = false;          // has the climb tone started and not yet stopped?
   note::note_t fxNoteLast_ = note::NONE;  // last note played for sound effects
   bool betweenVarioBeeps_ = false;        // are we resting (silence) between beeps?
   bool playingSound_ = false;             // are we playing a sound?
@@ -129,6 +134,7 @@ class Speaker : private StateAssertMixin<Speaker> {
   bool varioToneActive() const;
   static note::note_t stepToward(note::note_t current, note::note_t target);
   void setVarioNote(int32_t verticalRate, bool respectQuietMode);
+  void clearVarioNote();
   void updateVarioTest();
 };
 

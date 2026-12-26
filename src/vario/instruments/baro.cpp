@@ -194,7 +194,7 @@ void Barometer::sleep() {
               State::Sleeping);
   init();
 
-  speaker.updateVarioNote(0);
+  speaker.silenceVario();
   state_ = State::Sleeping;
 }
 
@@ -344,7 +344,7 @@ void Barometer::filterAltitude() {
 
 void Barometer::invalidateClimb() {
   validClimbRateRaw_ = validClimbRateFiltered_ = validClimbRate1SecAverage_ = false;
-  speaker.updateVarioNote(0);
+  speaker.silenceVario();
   // Stale output can be suppressed without losing an already qualified filter's history.
   // Genuine resets still clear averaging and require normal startup qualification.
   if (imu.kalmanValid() && imu.startupSamplesCompleted() == imu.startupSamplesRequired()) return;
