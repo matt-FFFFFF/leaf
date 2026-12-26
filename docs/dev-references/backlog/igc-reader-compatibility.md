@@ -65,12 +65,10 @@ faithfully. Fix timestamps must remain UTC.
 
 Leaf's pressure altitude uses the standard 1013.25 hPa reference. GNSS altitude is taken
 from the receiver's GGA altitude field, which Quectel documents as mean-sea-level/geoid
-height. The existing WGS84 coordinate datum header does not explicitly distinguish that
-vertical reference from ellipsoid height.
+height. The `HFALG:GEO` and `HFALPALTPRESSURE:ISA` headers declare these references.
 
-Add accurate ALG/ALP altitude-reference headers. Confirm the intended IGC/CIVL profile
-before considering any conversion: strict IGC ellipsoid-height expectations and the
-paragliding profile must not be conflated. A conversion would require valid geoid
+Confirm the intended IGC/CIVL profile before considering any conversion: strict IGC
+ellipsoid-height expectations and the paragliding profile must not be conflated. A conversion would require valid geoid
 separation and corresponding fixtures; do not simply relabel the existing values.
 
 ### Missing and stale measurements
@@ -135,8 +133,8 @@ duplicate fields solely for a particular reader.
 - Follow repository verification requirements for each implementation. Document any schema
   change and migration required by Leaf Log or other existing consumers.
 
-Start with generated-file import tests and the UTC filename, altitude-header and header-length
-fixes. Use the results to scope subsequent encoding, task/event and outage changes separately.
+Start with generated-file import tests and the UTC filename and header-length fixes. Use the
+results to scope subsequent encoding, task/event and outage changes separately.
 Approval or authenticated-signing claims require the separate acceptance process, even when
 all format/import checks pass.
 

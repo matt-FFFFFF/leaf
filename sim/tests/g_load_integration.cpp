@@ -191,6 +191,12 @@ int main() {
     const String igc = file.readString();
     assert(igc.indexOf(String("\nHFPLTPILOTINCHARGE:") + pilot + "\r\n") >= 0);
     assert(igc.indexOf(String("\nHFGTYGLIDERTYPE:") + glider + "\r\n") >= 0);
+    // Altitude references belong to the header, so they come before the I record.
+    const int gnssReference = igc.indexOf("\nHFALG:GEO\r\n");
+    const int pressureReference = igc.indexOf("\nHFALPALTPRESSURE:ISA\r\n");
+    const int iRecord = igc.indexOf("\nI");
+    assert(gnssReference > 0 && gnssReference < iRecord);
+    assert(pressureReference > 0 && pressureReference < iRecord);
     assert(igc.indexOf("\nJ020813OAT1418HUM\r\n") >= 0);
     assert(igc.indexOf("\nLXLVSENSOR V=2 G=MG HEX=1\r\n") >= 0);
     assert(igc.indexOf("\nLXLVEND V=1") >= 0 && igc.lastIndexOf("\nG") > 0);

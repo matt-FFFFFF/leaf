@@ -394,6 +394,10 @@ bool Igc::startFlight() {
 
   logger.fix_accuracy = 2;  // Quectel LC86G spec: 2.0m CEP horizontal accuracy
   logger.writeHeader();
+  // Say what the B record altitudes are measured from: GNSS altitude is the GGA height above the
+  // geoid (mean sea level), and pressure altitude uses the ISA 1013.25 hPa reference.
+  recordOutput_.println("HFALG:GEO");
+  recordOutput_.println("HFALPALTPRESSURE:ISA");
 
   // Arduino String keeps its capacity when assigned "". A null C string frees it.
   logger.pilot = static_cast<const char*>(nullptr);
