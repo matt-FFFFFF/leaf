@@ -40,15 +40,14 @@ before changing altitude or approval-related behavior.
 
 ## First priorities
 
-### Recorder identity and UTC filenames
+### Recorder identity
 
-The A-record identifier is fixed across devices, and filenames use serial `000` and a
-local calendar date. H-record dates and fix times use UTC.
+The A-record identifier is fixed across devices, and filenames use serial `000`. Filename
+dates use UTC, like the H-record date and fix times.
 
-Investigate a stable, unique recorder serial shared by the A record and filename. Use the
-UTC date of the first recorded fix for the filename, and retain a distinct flight number
-for consecutive files. Coordinate identity changes with the signing backlog so future
-registration and validation do not introduce a second incompatible identity scheme.
+Investigate a stable, unique recorder serial shared by the A record and filename. Coordinate
+identity changes with the signing backlog so future registration and validation do not
+introduce a second incompatible identity scheme.
 
 ### Header limits and metadata
 
@@ -135,8 +134,8 @@ duplicate fields solely for a particular reader.
 - Follow repository verification requirements for each implementation. Document any schema
   change and migration required by Leaf Log or other existing consumers.
 
-Start with generated-file import tests and the UTC filename, altitude-header and header-length
-fixes. Use the results to scope subsequent encoding, task/event and outage changes separately.
+Start with generated-file import tests and the altitude-header and header-length fixes. Use
+the results to scope subsequent encoding, task/event and outage changes separately.
 Approval or authenticated-signing claims require the separate acceptance process, even when
 all format/import checks pass.
 

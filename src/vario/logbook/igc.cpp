@@ -292,10 +292,10 @@ String lngDegreeToStr(double degree) {
 
 const String Igc::desiredFileName() const {
   // Name of the file should be for example 2024-12-10-XFH-000-01.IGC
-  // as per the IGC spec.
+  // as per the IGC spec.  The date is the UTC date, to match the HFDTE record.
   char buf[11];
   tm cal;
-  gps.getLocalDateTime(cal);
+  gps.getUtcDateTime(cal);
   strftime(buf, 11, "%F", &cal);
 
   String ret = buf;
