@@ -20,6 +20,8 @@ namespace {
   constexpr unsigned long TIMING_TOLERANCE_MS = 2;
   // 4% max note change per smoothing tick, minimum 1Hz per tick.
   constexpr uint32_t VARIO_SMOOTH_MAX_PPM_PER_STEP = 40000;
+  // How far below climbStart the climb rate must fall before the climb tone stops
+  constexpr int32_t CLIMB_TONE_HYSTERESIS_CMS = 5;
 }  // namespace
 
 void Speaker::init(void) {
@@ -41,7 +43,7 @@ void Speaker::mute() {
   assertState("Speaker::mute", State::Uninitialized, State::Active);
   playingSound_ = false;  // clear FX sound
   previewTone_ = note::NONE;
-  updateVarioNote(0);  // clear vario note
+  silenceVario();
   if (state_ != State::Uninitialized) {
     speaker_driver::playTone(0);  // mute speaker pin
   }
@@ -123,12 +125,29 @@ void Speaker::updateVarioNote(int32_t verticalRate) {
   setVarioNote(verticalRate, true);
 }
 
+void Speaker::silenceVario() {
+  assertState("Speaker::silenceVario", State::Uninitialized, State::Active);
+
+  if (varioTestActive_) return;
+  clearVarioNote();
+}
+
 void Speaker::startVarioTest(int32_t targetVerticalRate) {
   assertState("Speaker::startVarioTest", State::Uninitialized, State::Active);
   varioTestTargetRate_ = targetVerticalRate;
   varioTestStartedMs_ = millis();
   varioTestActive_ = targetVerticalRate != 0;
-  setVarioNote(0, false);
+  clearVarioNote();
+}
+
+void Speaker::clearVarioNote() {
+  varioNote_ = note::NONE;
+  climbToneActive_ = false;
+  varioPlaySamples_ = 0;
+  varioRestSamples_ = 0;
+  betweenVarioBeeps_ = false;
+  varioPlaySampleCount_ = 0;
+  varioRestSampleCount_ = 0;
 }
 
 void Speaker::setVarioNote(int32_t verticalRate, bool respectQuietMode) {
@@ -137,6 +156,7 @@ void Speaker::setVarioNote(int32_t verticalRate, bool respectQuietMode) {
   // don't play any beeps if Quiet Mode is turned on, and we haven't started a flight
   if (respectQuietMode && settings.vario_quietMode && !flightTimer_isRunning()) {
     varioNote_ = note::NONE;
+    climbToneActive_ = false;
     return;
   }
 
@@ -152,7 +172,14 @@ void Speaker::setVarioNote(int32_t verticalRate, bool respectQuietMode) {
     sinkAlarm_cms = settings.vario_sinkAlarm * 100;  // convert m/s to cm/s
   }
 
-  if (verticalRate >= settings.vario_climbStart) {
+  // Once started, keep the climb tone going until the rate falls below a lower threshold, so that
+  // a rate hovering around climbStart doesn't switch it on and off.  Never hold it in sink.
+  const int32_t climbStop = max<int32_t>(0, settings.vario_climbStart - CLIMB_TONE_HYSTERESIS_CMS);
+  climbToneActive_ = verticalRate >= (climbToneActive_ ? climbStop : settings.vario_climbStart);
+
+  if (climbToneActive_) {
+    // Between the two thresholds, play the same tone as at climbStart
+    verticalRate = max<int32_t>(verticalRate, settings.vario_climbStart);
     const int32_t clampedRate =
         verticalRate > settings.varioAudio.climbMax ? settings.varioAudio.climbMax : verticalRate;
     const int32_t ratePastStart = clampedRate - settings.vario_climbStart;
@@ -200,11 +227,9 @@ void Speaker::setVarioNote(int32_t verticalRate, bool respectQuietMode) {
     }
 
   } else {
-    // Stay fully silent in the deadband. These defaults also prevent stale stack values from being
-    // interpreted as a very low PWM frequency by the simulator (or an arbitrary tone on-device).
-    betweenVarioBeeps_ = false;
-    varioPlaySampleCount_ = 0;
-    varioRestSampleCount_ = 0;
+    // Stay fully silent in the deadband.
+    clearVarioNote();
+    return;
   }
 
   varioNote_ = newVarioNote;
@@ -229,6 +254,8 @@ void Speaker::updateVarioTest() {
                                         (end - elapsed) / varioTestRampMs());
   } else {
     varioTestActive_ = false;
+    clearVarioNote();
+    return;
   }
   setVarioNote(verticalRate, false);
 }

@@ -380,6 +380,13 @@ test-vario-continuity: $(BUILD)/kalman_gaps_test $(BUILD)/vario_continuity_test 
 	@$(BUILD)/flat_acceleration_bias_test
 	@cd $(ROOT) && $(BUILD)/vario_continuity_test
 
+.PHONY: test-climb-tone
+$(BUILD)/climb_tone_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(SIM)/tests/climb_tone.cpp
+	@$(CXX) $(CXXFLAGS) -o $@ $(SIM)/tests/climb_tone.cpp $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(LDFLAGS)
+
+test-climb-tone: $(BUILD)/climb_tone_test
+	@cd $(ROOT) && $(BUILD)/climb_tone_test
+
 # The normal simulator replaces the sensor driver. This target runs the real LSM driver.
 .PHONY: test-lsm6dsv-continuity
 LSM_TEST_OBJECTS := $(filter-out $(BUILD)/sim/emulator/main.o $(BUILD)/sim/device/sensors.o,$(OBJECTS))
