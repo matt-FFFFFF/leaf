@@ -6,10 +6,12 @@
 #include "Arduino.h"
 #include "ArduinoJson.h"
 #include "FS.h"
+#include "esp_mac.h"
 #include "instruments/ambient.h"
 #include "instruments/baro.h"
 #include "instruments/gps.h"
 #include "instruments/imu.h"
+#include "logbook/igc_serial.h"
 #include "logging/log.h"
 #include "navigation/gpx.h"
 #include "profiles/profile_store.h"
@@ -20,6 +22,14 @@
 #include "wind_estimate/wind_estimate.h"
 
 namespace {
+  String deviceSerial() {
+    uint8_t mac[6] = {};
+    esp_efuse_mac_get_default(mac);
+    char serial[igc_serial::LENGTH + 1];
+    igc_serial::fromMac(mac, serial);
+    return String(serial);
+  }
+
   String utcTimeString() {
     char buf[8];
     tm cal;
@@ -299,7 +309,7 @@ const String Igc::desiredFileName() const {
   strftime(buf, 11, "%F", &cal);
 
   String ret = buf;
-  ret += (String) "-" + IGC_MANUFACTURER_CODE + "-000";
+  ret += (String) "-" + IGC_MANUFACTURER_CODE + "-" + deviceSerial();
   return ret;
 }
 
@@ -365,10 +375,10 @@ bool Igc::startFlight() {
   sensorClockValid_ = false;
 
   // Log the Header
-  // A record to look like "AXLVLeaf1"
+  // A record to look like "AXLV7K2Leaf", with the same serial as the filename
   logger.setManufacturerId(IGC_MANUFACTURER_CODE);
-  logger.setLoggerId("Lea");
-  logger.setIdExtension("f1");
+  logger.setLoggerId(deviceSerial().c_str());
+  logger.setIdExtension("Leaf");
 
   logger.pilot = "Unknown";
   logger.glider_type = "Unknown";

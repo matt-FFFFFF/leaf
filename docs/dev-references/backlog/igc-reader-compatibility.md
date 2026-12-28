@@ -42,12 +42,13 @@ before changing altitude or approval-related behavior.
 
 ### Recorder identity
 
-The A-record identifier is fixed across devices, and filenames use serial `000`. Filename
-dates use UTC, like the H-record date and fix times.
+The A record and filename share a three-character serial, taken from the factory MAC address.
+Filename dates use UTC, like the H-record date and fix times. Files from earlier firmware have the
+serial `Lea` in the A record and `000` in the filename.
 
-Investigate a stable, unique recorder serial shared by the A record and filename. Coordinate
-identity changes with the signing backlog so future registration and validation do not
-introduce a second incompatible identity scheme.
+Only 46,656 serials exist, so two devices can have the same one. Assigning serials when devices are
+made would avoid that. Coordinate any change with the signing backlog, so that future registration
+and validation do not introduce a second incompatible identity scheme.
 
 ### Header limits and metadata
 

@@ -45,8 +45,9 @@ G record, accepts LF/CRLF and rejects a checksum mismatch. See the
 
 Current firmware uses `XLV` in A/L records and filenames, replacing the historical `XLF` code.
 This repository review establishes the implementation, not an assigned CIVL identifier or deployed
-contest validator. The A-record identity is still fixed (`Lea` plus `f1`), and filenames still
-use serial `000`; stable recorder identity remains part of the future signing design.
+contest validator. The A record and filename share a three-character serial taken from the factory
+MAC address (`src/vario/logbook/igc_serial.h`). Two devices can have the same serial, so whether to
+assign serials instead remains part of the future signing design.
 
 An unkeyed checksum can be recomputed after editing and does not authenticate a recorder.
 Neither a passing local checker nor a changed manufacturer code establishes CIVL/XContest
@@ -254,9 +255,9 @@ validator merely agreeing with each other is not enough to prove the cryptograph
 1. Update the pinned logging dependency or internal component to a reviewed immutable release.
 2. Reconcile `IGC_MANUFACTURER_CODE` (currently `XLV`) with the identifier assigned to Leaf. This must update A records,
    Leaf L records, and long filenames consistently.
-3. Replace the current fixed logger identity and filename serial `000` with a stable, documented
-   device serial representation that satisfies the assigned format. Consider collision resistance
-   and the privacy implications of exposing the full MAC address.
+3. Confirm that the serial from the MAC address satisfies the assigned format, or replace it with
+   serials assigned when devices are made. Consider collision resistance and the privacy
+   implications of exposing the full MAC address.
 4. Set all required IGC headers and confirm their current formats with the validator, including date,
    flight number if used, pilot, second crew, glider type/ID, firmware/hardware identity, sensor
    identity, GPS datum, GNSS altitude datum, and pressure altitude datum.
