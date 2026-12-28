@@ -374,6 +374,13 @@ $(BUILD)/kalman_gaps_test: $(SIM)/tests/kalman_gaps.cpp $(ROOT)/src/vario/math/k
 $(BUILD)/vario_continuity_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(SIM)/tests/vario_continuity.cpp
 	@$(CXX) $(CXXFLAGS) -o $@ $(SIM)/tests/vario_continuity.cpp $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(LDFLAGS)
 
+.PHONY: test-icm-climb-bias
+$(BUILD)/icm_climb_bias_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(SIM)/tests/icm_climb_bias.cpp
+	@$(CXX) $(CXXFLAGS) -o $@ $(SIM)/tests/icm_climb_bias.cpp $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(LDFLAGS)
+
+test-icm-climb-bias: $(BUILD)/icm_climb_bias_test
+	@cd $(ROOT) && $(BUILD)/icm_climb_bias_test
+
 test-vario-continuity: $(BUILD)/kalman_gaps_test $(BUILD)/vario_continuity_test $(BUILD)/kalman_bias_test $(BUILD)/flat_acceleration_bias_test
 	@$(BUILD)/kalman_gaps_test
 	@$(BUILD)/kalman_bias_test

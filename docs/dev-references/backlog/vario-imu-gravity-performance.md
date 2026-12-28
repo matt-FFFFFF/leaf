@@ -6,54 +6,47 @@ description: Findings and future tuning notes for IMU gravity estimation and sta
 # Vario IMU Gravity Performance Backlog
 
 **Historical findings; status clarified 2026-10-21.** The clamp/gate changes proposed below
-were implemented in `96df01d4` on July 15. The current ICM learner accepts total acceleration
+were implemented in `96df01d4` on July 15. That ICM learner accepted total acceleration
 within **0.935–1.065 g** and vertical residual within **+/-0.10 g**, with learned gravity
-clamped to **0.94–1.06 g**. References below to a +/-2% clamp and +/-5% sample gate describe
-the original failing configuration. The v3.2.8 bias-learning gate now reuses the two current
-sample tolerances; this does not replace the ICM's existing learner.
+clamped to **0.94–1.06 g**. It has since been replaced, as described in
+[ICM estimator migration](#icm-estimator-migration). References below to a +/-2% clamp and +/-5% sample gate describe
+the original failing configuration. The v3.2.8 bias-learning gate still uses the same two
+sample tolerances.
 
 The v3.2.8 replacement plan is recorded in the
 [ST IMU and Separate Magnetometer Migration Backlog](st-imu-magnetometer-migration.md).
 The implemented v3.2.8 path uses a gated Kalman acceleration-bias state and a saved flat
-commissioning reference; the ICM path for v3.2.7 and earlier is unchanged. The findings below
-describe the original ICM issue.
+commissioning reference. The ICM path for v3.2.7 and earlier now uses the same filter, without
+the commissioning reference. The findings below describe the original ICM issue.
 
-The migration record also contains an experimental comparison against a Kalman acceleration-bias
-state. If bench and flight validation support it, evaluate that shared correction for the ICM
-while retaining its quaternion projection. Do not run both correction mechanisms together or
-remove the ICM gravity filter based only on the new-board synthetic tests.
+## ICM estimator migration
 
-## Optional ICM estimator migration, deferred
+ICM-20948 hardware (v3.2.7 and earlier) no longer learns the strength of gravity. It subtracts
+nominal 1 g from the quaternion-projected vertical acceleration, and the Kalman filter learns the
+remaining acceleration bias from the barometer, as on v3.2.8.
 
-Consider moving v3.2.7 and earlier ICM-20948 hardware to the v3.2.8 Kalman acceleration-bias
-approach in a separate change. This is an option, not an approved replacement or part of the
-initial v3.2.8 implementation. It could share the runtime bias estimator and flat commissioning
-reference without adding an operator step or six-face calibration.
+**Why:** the old learner skipped samples more than 0.065 g from 1 g. In rough air and turns most of
+the skipped samples were above 1 g, so learned gravity was too low and climb read too high. In Leaf
+recordings from v3.2.3 to v3.2.7, logged climb averaged 0.30 m/s above the change in pressure
+altitude while circling, and 0.10 m/s above it in straight flight.
 
-- Keep the ICM's quaternion orientation/projection. Feed world-vertical acceleration minus
-  nominal 1 g into the bias-enabled Kalman filter, bypassing the separate learned gravity
-  magnitude. Do not apply the old gravity correction and the new bias correction together.
-- Reuse the current total-acceleration window **0.935–1.065 g**, projected residual window
-  **+/-0.10 g**, and appropriate clipping/recovery holdoff to gate bias learning. Real motion
-  must continue driving climb while bias learning is frozen.
-- During the existing flat/still commissioning stage, average the uncorrected projected
-  residual and reference gravity direction. Validate sample quality, save a versioned record,
-  and verify readback. Avoid measuring the residual after the old gravity learner has already
-  removed the offset. The current v3.2.8 implementation provides a starting design.
-- Use the reference only as an initial Kalman bias for similar mounting orientations,
-  including flat and 30–45-degree mounts; retain runtime learning and uncertainty. A single
-  flat observation cannot establish all-axis offsets or scale errors.
-- Define ICM-specific storage/versioning and update/rollback behavior. Existing commissioned
-  units without a reference must keep working with a zero seed and runtime learning, without
-  mandatory recommissioning. Preserve the existing ICM calibration records.
-- Compare against the current ICM estimator on multiple units, including the original high/low
-  tolerance outliers, across temperature, six resting orientations, moving startup, realistic
-  climbs/turns and strong acceleration. Verify continuity, false climb, settling time, save/reboot
-  retention and tolerance of ordinary desk vibration before selecting defaults.
+**Differences from v3.2.8:**
 
-Hardware evidence so far applies to one LSM6DSV board, not this proposed ICM path. See the
-[migration follow-up](st-imu-magnetometer-migration.md#flat-commissioning-bias-gps-records-and-audio-restoration-2026-10-21)
-and [commissioning backlog](factory-commissioning-followup.md) for completed tests and limits.
+- Bias learning pauses only when total or vertical acceleration is more than **0.5 g** from
+  normal, and for 2 seconds afterwards. With the v3.2.8 limits, simulated thermal flights allowed
+  learning only about 2% of the time, so a sensor error that changed after takeoff was corrected
+  slowly. The wider limits still pause learning during hard shaking.
+- Learning also waits at startup while total acceleration is about 1 g but its vertical part is
+  not, which means that the orientation has not settled.
+- There is no flat commissioning reference. Learning starts from zero after each wake.
+
+**Evidence so far is simulated.** Real flight tracks with added turbulence, sensor error and
+orientation error were replayed through both estimators. Still to do on real ICM hardware:
+
+- [ ] Compare on several units, including ones that read high or low at rest, across temperature
+      and in different resting orientations.
+- [ ] Record circling flights and repeat the comparison with pressure altitude.
+- [ ] Decide whether the flat commissioning reference is worth adding for the ICM.
 
 ## Context
 

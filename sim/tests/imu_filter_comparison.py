@@ -1,4 +1,6 @@
-"""Compare the actual legacy gravity and SFLP/bias estimator paths in leafsim.
+"""Compare the ICM quaternion ("legacy") and SFLP gravity-vector ("bias") paths in leafsim.
+
+Both learn acceleration bias in the Kalman filter; only SFLP pauses learning in rough air.
 
 Run on the host after building sim/build328/leafsim in Docker:
   python sim/tests/imu_filter_comparison.py

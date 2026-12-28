@@ -40,8 +40,6 @@ void debug2Page_draw() {
     const uint32_t updateCalls = icm.imuUpdateCallCount();
     const uint32_t fifoPackets = icm.motionFifoPacketCount();
     const uint32_t busSamples = imu.motionSampleCount();
-    const uint32_t gravityCandidates = imu.gravityUpdateCandidateCount();
-    const uint32_t gravityAccepted = imu.gravityUpdateAcceptedCount();
 
     uint8_t x = 0;
     uint8_t y = 8;
@@ -87,25 +85,12 @@ void debug2Page_draw() {
     y += 4;
     u8g2.setFont(leaf_5h);
     u8g2.setCursor(x, y);
-    u8g2.print("GRAV ");
-    u8g2.print(imu.gravityEstimate(), 3);
-    u8g2.print("g");
+    u8g2.print("ACCEL BIAS");
     y += 8;
     u8g2.setFont(leaf_5x8);
-    printCounterLine(x, y, "init", imu.gravityInitSampleCount(), 0, false);
-    printCounterLine(x, y, "reset", imu.gravityInitResetCount(), 0, false);
-    printCounterLine(x, y, "cand", gravityCandidates, 0, false);
-    printCounterLine(x, y, "use", gravityAccepted, percent(gravityAccepted, gravityCandidates));
-    printCounterLine(x, y, "accel!", imu.gravityUpdateRejectedAccelCount(),
-                     percent(imu.gravityUpdateRejectedAccelCount(), gravityCandidates));
-    printCounterLine(x, y, "vert!", imu.gravityUpdateRejectedVerticalCount(),
-                     percent(imu.gravityUpdateRejectedVerticalCount(), gravityCandidates));
-    printCounterLine(x, y, "slew", imu.gravityUpdateSlewLimitedCount(),
-                     percent(imu.gravityUpdateSlewLimitedCount(), gravityAccepted));
-    printCounterLine(x, y, "time!", imu.gravityUpdateRejectedTimeCount(),
-                     percent(imu.gravityUpdateRejectedTimeCount(), gravityCandidates));
-    printCounterLine(x, y, "plaus!", imu.gravityUpdateRejectedPlausibilityCount(),
-                     percent(imu.gravityUpdateRejectedPlausibilityCount(), gravityCandidates));
+    u8g2.setCursor(x, y);
+    u8g2.print(imu.accelerationBias() / 9.80665f * 1000, 1);
+    u8g2.print(imu.biasLearningAllowed() ? "mg" : "mg held");
   } while (u8g2.nextPage());
 }
 

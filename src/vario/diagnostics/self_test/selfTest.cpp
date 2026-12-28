@@ -252,11 +252,9 @@ SelfTest::Status SelfTest::testIMU() {
       selfTestInfo(
           "`Test=IMU`,        `Result=FAIL`, `Message=IMU timeout waiting for valid accel and "
           "gravity`, `Elapsed_ms=%u`, `AccelValid=%d`, `GravityReady=%d`, "
-          "`GravityRemaining=%u`, `Gravity=%g`, `AwzValid=%d`, `Awz=%g`, "
-          "`GravityResets=%u`, `LastRejectedGravity=%g`",
+          "`GravityRemaining=%u`, `Gravity=%g`, `AwzValid=%d`, `Awz=%g`",
           elapsedMillis, imu.accelValid(), imu.velocityValid(), imu.gravityInitSamplesRemaining(),
-          imu.gravityEstimate(), imu.worldVerticalAccelValid(), imu.lastWorldVerticalAccel(),
-          imu.gravityInitResetCount(), imu.lastRejectedGravityEstimate());
+          imu.gravityEstimate(), imu.worldVerticalAccelValid(), imu.lastWorldVerticalAccel());
       result = Status::Fail;
       imuTestInitialized = false;
     }

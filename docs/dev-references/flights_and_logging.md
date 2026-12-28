@@ -320,7 +320,7 @@ gap timestamps mark the arriving observation after the gap.
 | --- | --- |
 | `WRITE` | Actual IGC-backed Print write call took at least 100 ms, including automatic filesystem buffer writes. The measurement includes waiting in the storage stack; it does not establish which storage layer caused the delay. |
 | `IMU` | Explicit `IMU::wake` reset. R: 1=unspecified, 2=sleep, 4=wake, 8=sensor reset message, 16=source change, 32=missing LSM acceleration, 64=invalid gravity projection, 128=bias calibration. DT=0. |
-| `GRAVITY` | Legacy gravity estimate recovery reset. DT=0. |
+| `GRAVITY` | Only in files from older firmware: the ICM gravity estimate was reset. DT=0. |
 | `KALMAN` | Existing >1.5-second observation-gap guard actually reinitialized the estimator. DT is the measured Kalman update interval, not an acceleration-only gap. Normal first initialization is not a reset event. |
 | `FIFO` | ICM FIFO reset. R: 1=incomplete packet, 2=backlog beyond the eight-packet drain limit. DT=0. LSM discontinuities reach IMU through its reset message. |
 | `MOTION` | Accepted g-load samples were more than 500 ms apart, causing averaging warm-up. N counts those gaps; DT/T preserve the worst accepted-sample interval. |

@@ -10,7 +10,6 @@
 #include "math/gravity_projection.h"
 #include "math/kalman.h"
 #include "storage/sd_card.h"
-#include "utils/const_math.h"
 
 // Singleton IMU instance for device
 IMU imu;
@@ -25,26 +24,18 @@ namespace {
   // removed) #define SHOW_FIXED_BOUNDS 0.2  // When set, print fixed values to keep the Arduino
   // serial plot in a consistent range
 
-  // == Estimation of constant gravity acceleration ==
-  constexpr double NEW_MEASUREMENT_WEIGHT = 0.9;  // Weight given to new measurements...
-  constexpr double AFTER_SECONDS = 5.0;           // ...after this number of seconds
-  constexpr double K_UPDATE = constexpr_log(1 - NEW_MEASUREMENT_WEIGHT) / AFTER_SECONDS;
-
-  constexpr double MIN_GRAVITY_G = 0.9;
-  constexpr double MAX_GRAVITY_G = 1.1;
-  constexpr double MIN_GRAVITY_ESTIMATE_G = 0.94;
-  constexpr double MAX_GRAVITY_ESTIMATE_G = 1.06;
-  // Shared sample windows for legacy gravity learning and SFLP bias learning. On SFLP they
-  // gate bias learning only; climb prediction and data validity remain separate.
-  constexpr double GRAVITY_UPDATE_ACCEL_TOLERANCE_G = 0.065;
-  constexpr double GRAVITY_UPDATE_VERTICAL_TOLERANCE_G = 0.10;
-  constexpr double GRAVITY_UPDATE_MAX_SLEW_G_PER_S = 0.05;
+  // Samples within these windows count as settled. On SFLP they also gate bias learning.
+  constexpr double SETTLED_ACCEL_TOLERANCE_G = 0.065;
+  constexpr double SETTLED_VERTICAL_TOLERANCE_G = 0.10;
+  // The ICM pauses bias learning only beyond this distance from 1 g.
+  constexpr double ICM_BIAS_LEARNING_TOLERANCE_G = 0.5;
   constexpr uint8_t IMU_SAMPLE_RATE = 20;  // Hz
-  constexpr uint16_t GRAVITY_RECOVERY_VERTICAL_REJECT_SAMPLES = IMU_SAMPLE_RATE * 2;
   constexpr uint16_t KALMAN_STARTUP_REPORT_SAMPLES = IMU_SAMPLE_RATE;
   constexpr uint16_t STARTUP_NON_VERT_SAMPLES = IMU_SAMPLE_RATE;
   constexpr uint32_t STARTUP_IMU_MAX_READINESS_MS = 8000;
   constexpr uint32_t BIAS_LEARNING_RECOVERY_MS = 2000;
+  // Allows for a filter that starts while Leaf is already moving.
+  constexpr double INITIAL_VELOCITY_VARIANCE = 25.0;
 
   bool normalizeQuaternion(double* qw, double* qx, double* qy, double* qz) {
     double qVecMagnitude2 = (*qx * *qx) + (*qy * *qy) + (*qz * *qz);
@@ -68,18 +59,6 @@ namespace {
     *qy /= qMagnitude;
     *qz /= qMagnitude;
     return true;
-  }
-
-  bool plausibleGravity(double gravity) {
-    double magnitude = fabs(gravity);
-    return !isnan(gravity) && !isinf(gravity) && magnitude >= MIN_GRAVITY_G &&
-           magnitude <= MAX_GRAVITY_G;
-  }
-
-  double clampGravityEstimate(double gravity) {
-    if (gravity < MIN_GRAVITY_ESTIMATE_G) return MIN_GRAVITY_ESTIMATE_G;
-    if (gravity > MAX_GRAVITY_ESTIMATE_G) return MAX_GRAVITY_ESTIMATE_G;
-    return gravity;
   }
 }  // namespace
 
@@ -113,7 +92,19 @@ inline void printFloat(double v) {
 IMU::IMU()
     : kalmanvert_(pow(POSITION_MEASURE_STANDARD_DEVIATION, 2),
                   pow(ACCELERATION_MEASURE_STANDARD_DEVIATION, 2)),
-      kalmanStartupSamplesRemaining_(KALMAN_STARTUP_REPORT_SAMPLES) {}
+      kalmanStartupSamplesRemaining_(KALMAN_STARTUP_REPORT_SAMPLES) {
+  kalmanvert_.reset(INITIAL_VELOCITY_VARIANCE, true);
+}
+
+void IMU::updateBiasLearning(bool disturbed, uint32_t t) {
+  if (disturbed) {
+    haveBiasDisturbance_ = true;
+    lastBiasDisturbance_ = t;
+  }
+  biasLearningAllowed_ =
+      !haveBiasDisturbance_ || uint32_t(t - lastBiasDisturbance_) >= BIAS_LEARNING_RECOVERY_MS;
+  if (biasLearningAllowed_) haveBiasDisturbance_ = false;
+}
 
 void IMU::processMotion(const MotionUpdate& m) {
   double qw = 0;
@@ -198,56 +189,26 @@ void IMU::processMotion(const MotionUpdate& m) {
   needNewline = true;
 #endif
 
-  // In steady-state (normally), actual vertical acceleration is the difference between measured
-  // vertical acceleration and gravity
+  // Remove nominal gravity only. The Kalman filter learns the remaining sensor error, with the
+  // barometer as its reference. Do not learn it here from samples near 1 g: in rough air and turns
+  // most of the samples left out are above 1 g, so gravity reads low and climb reads high.
   accelVert_ = awz - gravity_;
   kalmanAccelVert_ = accelVert_;
   validAccelVert_ = true;
 
-  // Slowly update estimate of gravity
-  gravityUpdateCandidateCount_++;
-  double accelMagnitudeDelta = fabs(accelTot_ - 1.0);
-  double verticalDelta = fabs(accelVert_);
-  if (accelMagnitudeDelta > GRAVITY_UPDATE_ACCEL_TOLERANCE_G) {
-    gravityUpdateRejectedAccelCount_++;
-    gravityVerticalRejectCount_ = 0;
-  } else if (verticalDelta > GRAVITY_UPDATE_VERTICAL_TOLERANCE_G) {
-    gravityUpdateRejectedVerticalCount_++;
-    kalmanAccelVert_ = 0.0;
-    if (++gravityVerticalRejectCount_ >= GRAVITY_RECOVERY_VERTICAL_REJECT_SAMPLES &&
-        fabs(gravity_ - 1.0) > GRAVITY_UPDATE_VERTICAL_TOLERANCE_G) {
-      lastRejectedGravity_ = gravity_;
-      gravityInitResetCount_++;
-      flightDiagnostics.record(FlightDiagnostics::Kind::GravityReset, m.t);
-      gravity_ = 1.0;
-      gravityVerticalRejectCount_ = 0;
-      validAccelVert_ = false;
-    }
-  } else {
-    gravityVerticalRejectCount_ = 0;
-    if (startupNonVertSamples_ < STARTUP_NON_VERT_SAMPLES) {
-      startupNonVertSamples_++;
-    }
-    double dt = ((double)m.t - tLastGravityUpdate_) * 0.001;
-    if (dt > 0.0 && dt < 1.0) {
-      double f = exp(K_UPDATE * dt);
-      double nextGravity = gravity_ * f + awz * (1 - f);
-      double maxDelta = GRAVITY_UPDATE_MAX_SLEW_G_PER_S * dt;
-      double gravityDelta = nextGravity - gravity_;
-      if (fabs(gravityDelta) > maxDelta) {
-        nextGravity = gravity_ + (gravityDelta > 0.0 ? maxDelta : -maxDelta);
-        gravityUpdateSlewLimitedCount_++;
-      }
-      if (plausibleGravity(nextGravity)) {
-        gravity_ = clampGravityEstimate(nextGravity);
-        gravityUpdateAcceptedCount_++;
-      } else {
-        gravityUpdateRejectedPlausibilityCount_++;
-      }
-    } else {
-      gravityUpdateRejectedTimeCount_++;
-    }
+  const bool nearOneG = fabs(accelTot_ - 1.0) <= SETTLED_ACCEL_TOLERANCE_G;
+  const bool nearVertical = fabs(accelVert_) <= SETTLED_VERTICAL_TOLERANCE_G;
+  if (nearOneG && nearVertical && startupNonVertSamples_ < STARTUP_NON_VERT_SAMPLES) {
+    startupNonVertSamples_++;
   }
+  // Hard shaking pauses learning, but rough air and turns must not, or it stops for most of a
+  // thermal flight. At startup, also wait for the orientation: until it has settled, total
+  // acceleration can be about 1 g while its vertical part is not.
+  const bool shaken = m.clippedSinceLastUpdate ||
+                      fabs(accelTot_ - 1.0) > ICM_BIAS_LEARNING_TOLERANCE_G ||
+                      fabs(accelVert_) > ICM_BIAS_LEARNING_TOLERANCE_G;
+  const bool settling = startupNonVertSamples_ < STARTUP_NON_VERT_SAMPLES;
+  updateBiasLearning(shaken || (settling && nearOneG && !nearVertical), m.t);
 
 #ifdef SHOW_VERTICAL_ACCEL
   if (needComma) {
@@ -258,8 +219,6 @@ void IMU::processMotion(const MotionUpdate& m) {
   needComma = true;
   needNewline = true;
 #endif
-
-  tLastGravityUpdate_ = m.t;
 
   if (needNewline) {
     Serial.println();
@@ -301,7 +260,7 @@ void IMU::on_receive(const MotionUpdate& msg) {
   }
   if (msg.hasGravity) {
     const double initialBias = flatBiasReference_.initialBias(msg.gx, msg.gy, msg.gz);
-    if (!gravityVectorMode_) kalmanvert_.reset(25.0, true, initialBias);
+    if (!gravityVectorMode_) kalmanvert_.reset(INITIAL_VELOCITY_VARIANCE, true, initialBias);
     gravityVectorMode_ = true;
     if (!msg.hasAcceleration) {
       wake(GLoadTracker::ResetReason::MissingAcceleration);
@@ -314,15 +273,9 @@ void IMU::on_receive(const MotionUpdate& msg) {
       return;
     }
     const bool disturbed = msg.clippedSinceLastUpdate ||
-                           fabs(accelTot_ - 1.0) > GRAVITY_UPDATE_ACCEL_TOLERANCE_G ||
-                           fabs(accelVert_) > GRAVITY_UPDATE_VERTICAL_TOLERANCE_G;
-    if (disturbed) {
-      haveBiasDisturbance_ = true;
-      lastBiasDisturbance_ = msg.t;
-    }
-    biasLearningAllowed_ = !haveBiasDisturbance_ ||
-                           uint32_t(msg.t - lastBiasDisturbance_) >= BIAS_LEARNING_RECOVERY_MS;
-    if (biasLearningAllowed_) haveBiasDisturbance_ = false;
+                           fabs(accelTot_ - 1.0) > SETTLED_ACCEL_TOLERANCE_G ||
+                           fabs(accelVert_) > SETTLED_VERTICAL_TOLERANCE_G;
+    updateBiasLearning(disturbed, msg.t);
     if (baro.state() != Barometer::State::Ready || !baro.pressureFresh()) {
       motionSampleBaroNotReadyCount_++;
       // A temporary pressure outage must not erase velocity or learned bias. The Kalman
@@ -377,7 +330,8 @@ void IMU::on_receive(const MotionUpdate& msg) {
     lastPressureTime_ = baro.lastPressureTime();
     // update kalman filter
     const uint32_t now = millis();
-    const uint32_t gap = kalmanvert_.update(now / 1000.0, baro.altF(), kalmanAccelVert_ * 9.80665f);
+    const uint32_t gap = kalmanvert_.update(now / 1000.0, baro.altF(), kalmanAccelVert_ * 9.80665,
+                                            biasLearningAllowed_);
     if (gap) flightDiagnostics.record(FlightDiagnostics::Kind::KalmanReset, now, gap);
     kalmanUpdateSampleCount_++;
     if (kalmanStartupSamplesRemaining_ > 0) {
@@ -398,15 +352,13 @@ void IMU::wake(GLoadTracker::ResetReason reason) {
   flightDiagnostics.record(FlightDiagnostics::Kind::ImuReset, millis(), 0,
                            static_cast<uint16_t>(reason));
   gLoad_.resetFilter(reason);
-  kalmanvert_.reset();
+  kalmanvert_.reset(INITIAL_VELOCITY_VARIANCE, true);
   validAccelVert_ = validAccelTot_ = validLastWorldVerticalAccel_ = false;
   haveMotionTime_ = false;
   gravityVectorMode_ = false;
   gravity_ = 1.0;
-  gravityVerticalRejectCount_ = 0;
   startupNonVertSamples_ = 0;
   startupReadinessStartMs_ = 0;
-  tLastGravityUpdate_ = 0;
   kalmanStartupSamplesRemaining_ = KALMAN_STARTUP_REPORT_SAMPLES;
   biasLearningAllowed_ = true;
   haveBiasDisturbance_ = false;
@@ -462,10 +414,6 @@ float IMU::lastWorldVerticalAccel() const { return lastWorldVerticalAccel_; }
 
 bool IMU::worldVerticalAccelValid() const { return validLastWorldVerticalAccel_; }
 
-uint16_t IMU::gravityInitResetCount() const { return gravityInitResetCount_; }
-
-float IMU::lastRejectedGravityEstimate() const { return lastRejectedGravity_; }
-
 uint32_t IMU::motionSampleCount() const { return motionSampleCount_; }
 
 uint32_t IMU::motionSampleBaroNotReadyCount() const { return motionSampleBaroNotReadyCount_; }
@@ -477,26 +425,6 @@ uint32_t IMU::motionSampleProcessedCount() const { return motionSampleProcessedC
 uint32_t IMU::motionSampleRejectedQuaternionCount() const {
   return motionSampleRejectedQuaternionCount_;
 }
-
-uint32_t IMU::gravityInitSampleCount() const { return gravityInitSampleCount_; }
-
-uint32_t IMU::gravityUpdateCandidateCount() const { return gravityUpdateCandidateCount_; }
-
-uint32_t IMU::gravityUpdateAcceptedCount() const { return gravityUpdateAcceptedCount_; }
-
-uint32_t IMU::gravityUpdateRejectedAccelCount() const { return gravityUpdateRejectedAccelCount_; }
-
-uint32_t IMU::gravityUpdateRejectedVerticalCount() const {
-  return gravityUpdateRejectedVerticalCount_;
-}
-
-uint32_t IMU::gravityUpdateRejectedTimeCount() const { return gravityUpdateRejectedTimeCount_; }
-
-uint32_t IMU::gravityUpdateRejectedPlausibilityCount() const {
-  return gravityUpdateRejectedPlausibilityCount_;
-}
-
-uint32_t IMU::gravityUpdateSlewLimitedCount() const { return gravityUpdateSlewLimitedCount_; }
 
 uint32_t IMU::kalmanUpdateSampleCount() const { return kalmanUpdateSampleCount_; }
 

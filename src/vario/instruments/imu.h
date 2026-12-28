@@ -51,21 +51,11 @@ class IMU : public MessageSink<IMU, MotionUpdate>, public IMessageSource {
   unsigned long lastMotionTime() const { return lastMotionTime_; }
   float lastWorldVerticalAccel() const;
   bool worldVerticalAccelValid() const;
-  uint16_t gravityInitResetCount() const;
-  float lastRejectedGravityEstimate() const;
   uint32_t motionSampleCount() const;
   uint32_t motionSampleBaroNotReadyCount() const;
   uint32_t motionSampleMissingFieldsCount() const;
   uint32_t motionSampleProcessedCount() const;
   uint32_t motionSampleRejectedQuaternionCount() const;
-  uint32_t gravityInitSampleCount() const;
-  uint32_t gravityUpdateCandidateCount() const;
-  uint32_t gravityUpdateAcceptedCount() const;
-  uint32_t gravityUpdateRejectedAccelCount() const;
-  uint32_t gravityUpdateRejectedVerticalCount() const;
-  uint32_t gravityUpdateRejectedTimeCount() const;
-  uint32_t gravityUpdateRejectedPlausibilityCount() const;
-  uint32_t gravityUpdateSlewLimitedCount() const;
   uint32_t kalmanUpdateSampleCount() const;
   uint16_t startupSamplesCompleted() const;
   uint16_t startupSamplesRequired() const;
@@ -73,6 +63,7 @@ class IMU : public MessageSink<IMU, MotionUpdate>, public IMessageSource {
  private:
   void processMotion(const MotionUpdate& m);
   void processGravity(const MotionUpdate& m);
+  void updateBiasLearning(bool disturbed, uint32_t t);
   bool startupReadinessTimedOut() const;
 
   etl::imessage_bus* bus_ = nullptr;
@@ -91,33 +82,19 @@ class IMU : public MessageSink<IMU, MotionUpdate>, public IMessageSource {
   bool validAccelTot_ = false;
   GLoadTracker gLoad_;
 
-  // Best estimate for strength of gravity
+  // Strength of gravity in g: nominal on the ICM, measured by SFLP on the LSM6DSV
   double gravity_ = 1.0;
 
   float lastWorldVerticalAccel_ = 0.0;
   unsigned long lastMotionTime_ = 0;
   bool validLastWorldVerticalAccel_ = false;
-  float lastRejectedGravity_ = 0.0;
-  uint16_t gravityInitResetCount_ = 0;
-
-  // Last time gravity estimate was updated
-  uint32_t tLastGravityUpdate_ = 0;
 
   uint32_t motionSampleCount_ = 0;
   uint32_t motionSampleBaroNotReadyCount_ = 0;
   uint32_t motionSampleMissingFieldsCount_ = 0;
   uint32_t motionSampleProcessedCount_ = 0;
   uint32_t motionSampleRejectedQuaternionCount_ = 0;
-  uint32_t gravityInitSampleCount_ = 0;
-  uint32_t gravityUpdateCandidateCount_ = 0;
-  uint32_t gravityUpdateAcceptedCount_ = 0;
-  uint32_t gravityUpdateRejectedAccelCount_ = 0;
-  uint32_t gravityUpdateRejectedVerticalCount_ = 0;
-  uint32_t gravityUpdateRejectedTimeCount_ = 0;
-  uint32_t gravityUpdateRejectedPlausibilityCount_ = 0;
-  uint32_t gravityUpdateSlewLimitedCount_ = 0;
   uint32_t kalmanUpdateSampleCount_ = 0;
-  uint16_t gravityVerticalRejectCount_ = 0;
   uint16_t startupNonVertSamples_ = 0;
   uint32_t startupReadinessStartMs_ = 0;
   bool gravityVectorMode_ = false;
