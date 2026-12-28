@@ -210,14 +210,20 @@ namespace {
   }
 
   String igcBRecordExtensions() {
+    // IGC specification 3.6.3: question marks, as many as the field is wide, mean that optional
+    // data is unavailable.  Zeros would look like a real measurement.
+    const String UNAVAILABLE = "???";
     const WindEstimate& windEstimate = windEstimator.getWindEstimate();
     String extensions = toDigits((int)gps.fixInfo.error, 3);
-    extensions += fixedWidthUnsigned(gps.speed.isValid() ? gps.speed.kmph() : 0, 999);
-    extensions += fixedWidthDegrees(gps.course.isValid() ? gps.course.deg() : 0);
-    extensions += fixedWidthDegrees(
-        windEstimate.validEstimate ? windEstimate.windDirectionFrom * RAD_TO_DEG : 0);
     extensions +=
-        fixedWidthUnsigned(windEstimate.validEstimate ? windEstimate.windSpeed * 3.6f : 0, 999);
+        gps.hasFreshGroundSpeed() ? fixedWidthUnsigned(gps.speed.kmph(), 999) : UNAVAILABLE;
+    extensions += gps.hasFreshCourse() ? fixedWidthDegrees(gps.course.deg()) : UNAVAILABLE;
+    extensions += windEstimate.validEstimate
+                      ? fixedWidthDegrees(windEstimate.windDirectionFrom * RAD_TO_DEG)
+                      : UNAVAILABLE;
+    extensions += windEstimate.validEstimate
+                      ? fixedWidthUnsigned(windEstimate.windSpeed * 3.6f, 999)
+                      : UNAVAILABLE;
     extensions += varioField();
     return extensions;
   }

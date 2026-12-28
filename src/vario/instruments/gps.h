@@ -106,6 +106,7 @@ class LeafGPS : public TinyGPSPlus, IMessageSource, public MessageSink<LeafGPS, 
 
   bool hasUsableFix() const;
   bool hasFreshGroundSpeed() const;
+  bool hasFreshCourse() const;
   bool lastValidFix(GPSPositionSnapshot& snapshot) const;
   GPSFixObservation fixObservation() const { return fixObservation_; }
 
@@ -157,6 +158,11 @@ class LeafGPS : public TinyGPSPlus, IMessageSource, public MessageSink<LeafGPS, 
   bool systemTimeSyncedThisBoot_ = false;
   GPSPositionSnapshot lastValidFix_;
   GPSFixObservation fixObservation_;
+
+  // Whether the latest RMC sentence contained these values.  TinyGPSPlus skips a blank field but
+  // still gives the old value a new timestamp, so age() alone can't show that it is out of date.
+  bool speedReported_ = false;
+  bool courseReported_ = false;
 };
 extern LeafGPS gps;
 

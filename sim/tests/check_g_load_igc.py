@@ -74,7 +74,8 @@ def check_sensors(lines, path):
             assert not pending_fix, "B record without associated sensor record"
             pending_fix = True
             assert len(line) == climb_field.stop, line
-            climb_values.append(int(line[climb_field]) / 10)
+            if line[climb_field] != b"?" * climb_width:  # Unavailable
+                climb_values.append(int(line[climb_field]) / 10)
         elif line.startswith(b"K"):
             assert version_2
             assert re.fullmatch(rb"K[0-9]{6}(?:[0-9]{4}|-[0-9]{3})\.[0-9][0-9]{3}\.[0-9]", line), line

@@ -75,14 +75,11 @@ separation and corresponding fixtures; do not simply relabel the existing values
 
 ### Missing and stale measurements
 
-Several B-record extensions use `000` when unavailable. A reader can interpret these as
-real zero speed, calm wind, northward direction or level flight. Speed/course validity
-should also include freshness, not only whether a value was once received.
+Unavailable GSP, TRT, WDI, WSP and VAR values are now written as question marks, which the 2026
+amendment permits for optional data. Field widths are unchanged. Speed and track also count as
+unavailable when they are out of date or the receiver leaves them blank.
 
-Review same-width unavailable markers supported by the selected standard edition and
-target readers. The 2026 amendment permits question marks for unavailable optional data.
-Test older readers before changing exported values, and preserve fixed field widths and
-I-record offsets. Keep valid zero measurements distinguishable from unavailable data.
+FXA still has no unavailable marker. Wind estimates have no age limit.
 
 ## Further record reviews
 
