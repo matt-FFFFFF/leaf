@@ -74,6 +74,23 @@ namespace {
            nmea[5] == 'V' && nmea[6] == ',';
   }
 
+  bool isRmcSentence(const NMEAString& nmea) {
+    return nmea.length() >= 7 && nmea[0] == '$' && nmea[3] == 'R' && nmea[4] == 'M' &&
+           nmea[5] == 'C' && nmea[6] == ',';
+  }
+
+  bool nmeaFieldHasValue(const NMEAString& nmea, uint8_t targetField) {
+    uint8_t field = 0;
+    for (size_t i = 0; i < nmea.length() && nmea[i] != '*'; ++i) {
+      if (nmea[i] == ',') {
+        if (field++ == targetField) return false;
+      } else if (field == targetField) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool parseNmeaIntField(const NMEAString& nmea, uint8_t targetField, int& value) {
     uint8_t field = 0;
     size_t start = nmea[0] == '$' ? 1 : 0;
@@ -262,6 +279,10 @@ void LeafGPS::on_receive(const GpsMessage& msg) {
           fixObservation_.satellitesUsed = used;
         }
       }
+      if (isRmcSentence(msg.nmea)) {
+        speedReported_ = nmeaFieldHasValue(msg.nmea, 7);
+        courseReported_ = nmeaFieldHasValue(msg.nmea, 8);
+      }
       updateSatList(msg.nmea);
       syncSystemClockIfNeeded();
 
@@ -343,7 +364,13 @@ bool LeafGPS::hasUsableFix() const {
 }
 
 bool LeafGPS::hasFreshGroundSpeed() const {
-  return hasUsableFix() && speed.isValid() && speed.age() <= MAX_USABLE_GPS_AGE_MS;
+  return hasUsableFix() && speedReported_ && speed.isValid() &&
+         speed.age() <= MAX_USABLE_GPS_AGE_MS;
+}
+
+bool LeafGPS::hasFreshCourse() const {
+  return hasUsableFix() && courseReported_ && course.isValid() &&
+         course.age() <= MAX_USABLE_GPS_AGE_MS;
 }
 
 bool LeafGPS::lastValidFix(GPSPositionSnapshot& snapshot) const {

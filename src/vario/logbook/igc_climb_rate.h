@@ -8,7 +8,7 @@
 // cover -99.9 to 999.9 m/s; the minus sign takes one of them.
 namespace igc_climb_rate {
   constexpr uint8_t WIDTH = 4;
-  constexpr const char* UNAVAILABLE = "0000";
+  constexpr const char* UNAVAILABLE = "????";
 
   inline void format(int32_t climbRateCms, char (&out)[WIDTH + 1]) {
     // Round half away from zero

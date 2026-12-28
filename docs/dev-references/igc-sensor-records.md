@@ -70,8 +70,12 @@ Offsets are zero-based within the payload **after `LXLV`**.
 
 The S offsets are: type 0, uptime 1-8, g-load 9-12. G-load is an unsigned integer in
 **0.001 g** units. There is no flags field. G-load `FFFF` denotes a missing/unavailable
-value, not a physical measurement. Unavailable climb is still written as zero in the IGC VAR
-field.
+value, not a physical measurement.
+
+In B records, the GSP, TRT, WDI, WSP and VAR fields contain question marks, as many as the field is
+wide, when the measurement is unavailable or more than three seconds old (speed and track). This
+follows paragraph 3.6.3 of the IGC specification (Amendment 10). Files written before this change
+contain zeros instead, which can't be told apart from real zeros.
 
 A clock anchor precedes the first B/S pair, repeats at least hourly when GPS records are
 available, and is refreshed if the GPS/uptime offset changes by more than two seconds.

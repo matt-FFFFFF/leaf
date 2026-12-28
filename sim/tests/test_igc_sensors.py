@@ -44,6 +44,19 @@ class SensorRecordsTest(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check_sensors([l + b"0" if l == line else l for l in lines], "too-long.igc")
 
+    def test_unavailable_climb_is_not_a_number(self):
+        declaration = b"I063638FXA3941GSP4244TRT4547WDI4850WSP5154VAR"
+        b_record = b"B1300004730000N01112000EA0120001200004????????????"
+        for var, valid in ((b"????", True), (b"-0??", False)):
+            lines = [declaration] + self.records()
+            lines[lines.index(next(l for l in lines if l.startswith(b"B")))] = b_record + var
+            with self.subTest(var=var):
+                if valid:
+                    check_sensors(lines, "unavailable.igc")
+                else:
+                    with self.assertRaises(ValueError):
+                        check_sensors(lines, "partial.igc")
+
     def test_versioned_sensor_lengths(self):
         for version, sample in ((1, b"LXLVS000005DC04D2"), (2, b"LXLVS000005DC04D2F85")):
             with self.subTest(version=version), self.assertRaises(AssertionError):

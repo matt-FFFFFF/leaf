@@ -399,6 +399,13 @@ $(BUILD)/igc_filename_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)
 test-igc-filename: $(BUILD)/igc_filename_test
 	@cd $(ROOT) && $(BUILD)/igc_filename_test
 
+.PHONY: test-igc-unavailable
+$(BUILD)/igc_unavailable_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(SIM)/tests/igc_unavailable.cpp
+	@$(CXX) $(CXXFLAGS) -o $@ $(SIM)/tests/igc_unavailable.cpp $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(LDFLAGS)
+
+test-igc-unavailable: $(BUILD)/igc_unavailable_test
+	@cd $(ROOT) && $(BUILD)/igc_unavailable_test
+
 # The normal simulator replaces the sensor driver. This target runs the real LSM driver.
 .PHONY: test-lsm6dsv-continuity
 LSM_TEST_OBJECTS := $(filter-out $(BUILD)/sim/emulator/main.o $(BUILD)/sim/device/sensors.o,$(OBJECTS))
