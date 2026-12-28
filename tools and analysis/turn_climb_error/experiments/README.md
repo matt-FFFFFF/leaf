@@ -6,3 +6,5 @@ and replay programs in the current folder, and are not maintained.
 - `stress.py`, `strep.py`: spirals and pressure gusts, and their report.
 - `start.py`, `startrep.py`: start-up and shaking, and their report.
 - `vrep.py`: compares filter variants over the simulated flights.
+- `v_328.py`, `rep328.py`, `v328_pause_rules.patch`: the same flights through the full v3.2.8 path,
+  comparing its limits for pausing bias learning with 0.5 g limits and with almost no pause.

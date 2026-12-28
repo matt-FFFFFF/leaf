@@ -1,0 +1,27 @@
+--- src/vario/instruments/imu.cpp
++++ src/vario/instruments/imu.cpp
+@@ -15,7 +15,10 @@
+ // Singleton IMU instance for device
+ IMU imu;
+ 
++#include <cstdlib>
+ namespace {
++  // 0 as shipped, 1 wider limits (0.5 g), 2 pause only for clipping or wrong orientation
++  const int V_328=getenv("V_328")?atoi(getenv("V_328")):0;
+   // === What to display on the serial port
+   // #define ALIGN_TEXT 3  // When set, puts values in equal-width columns with this many digits
+   // #define SHOW_QUATERNION  // When set, print the components of the orientation quaternion
+@@ -313,9 +316,12 @@
+       wake(GLoadTracker::ResetReason::InvalidGravity);
+       return;
+     }
+-    const bool disturbed = msg.clippedSinceLastUpdate ||
++    bool disturbed = msg.clippedSinceLastUpdate ||
+                            fabs(accelTot_ - 1.0) > GRAVITY_UPDATE_ACCEL_TOLERANCE_G ||
+                            fabs(accelVert_) > GRAVITY_UPDATE_VERTICAL_TOLERANCE_G;
++    if (V_328 == 1) disturbed = msg.clippedSinceLastUpdate || fabs(accelTot_ - 1.0) > .5 || fabs(accelVert_) > .5;
++    if (V_328 == 2) disturbed = msg.clippedSinceLastUpdate ||
++        (fabs(accelTot_ - 1.0) <= GRAVITY_UPDATE_ACCEL_TOLERANCE_G && fabs(accelVert_) > GRAVITY_UPDATE_VERTICAL_TOLERANCE_G);
+     if (disturbed) {
+       haveBiasDisturbance_ = true;
+       lastBiasDisturbance_ = msg.t;
