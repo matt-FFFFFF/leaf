@@ -1,4 +1,5 @@
-// The date in an IGC filename is the UTC date, as in the HFDTE record inside the file.
+// The date in an IGC filename is the UTC date, as in the HFDTE record inside the file.  Files and
+// logbook entries from firmware that used the local date still open.
 #include <Arduino.h>
 #include <SD_MMC.h>
 
@@ -6,12 +7,14 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "dispatch/message_bus.h"
 #include "dispatch/message_injector.h"
 #include "instruments/gps.h"
 #include "logbook/igc.h"
+#include "logbook/logbook_store.h"
 #include "runtime.h"
 #include "sim/clock.h"
 #include "ui/settings/settings.h"
@@ -20,7 +23,43 @@ extern MessageBus<11> bus;
 extern Igc igcFlight;
 
 namespace {
+  const char* CARD = "sim/build-tests/igc-filename/card";
   MessageInjector injector;
+
+  // A flight at 19:00 on 14 July in California, saved by firmware that used the local date.
+  const char* OLD_ENTRY = "/logbook/2026-07-14_19-00-00_0a1b2c3d.json";
+  const char* OLD_TRACK = "/tracks/2026-07-14-XLV-000-01.igc";
+  const char* OLD_TRACK_TEXT =
+      "AXLVLeaf1\r\nHFDTE150726\r\nB0200004730000N01112000EA0100001000\r\n";
+  const char* OLD_ENTRY_TEXT = R"({"schema":"leaf.logbook.flight","schema_version":"v0.1.0",
+      "flight_id":"0a1b2c3d","revision":3,"complete":true,
+      "start":{"time_valid":true,"time_utc":"2026-07-15T02:00:00Z",
+               "time_local":"2026-07-14T19:00:00"},
+      "end":{"time_valid":true,"time_utc":"2026-07-15T02:10:00Z",
+             "time_local":"2026-07-14T19:10:00"},
+      "metrics":{"duration_seconds":600},
+      "track":{"saved":true,"format":"igc","path":"tracks/2026-07-14-XLV-000-01.igc"}})";
+
+  void writeToCard(const char* path, const char* text) {
+    const std::string target = std::string(CARD) + path;
+    std::filesystem::create_directories(std::filesystem::path(target).parent_path());
+    std::ofstream(target, std::ios::binary) << text;
+  }
+
+  void checkOldFlightOpens() {
+    LogbookEntrySummary entry;
+    assert(LogbookStore::readSummary(OLD_ENTRY, entry));
+    assert(entry.startTimeLocal == "2026-07-14T19:00:00" && entry.durationSeconds == 600);
+    assert(entry.trackSaved && String("/") + entry.trackPath == OLD_TRACK);
+    File track = SD_MMC.open(OLD_TRACK);
+    assert(track && track.readString() == OLD_TRACK_TEXT);
+
+    // Leaf Log sync finds the track through the entry too.
+    LeafLogCandidate candidate;
+    assert(LogbookStore::classifyForLeafLog(OLD_ENTRY, candidate));
+    assert(candidate.disposition == LeafLogCandidate::Disposition::Pending);
+    assert(candidate.trackPath == OLD_TRACK && candidate.trackSize == strlen(OLD_TRACK_TEXT));
+  }
 
   void sendNmea(const char* sentence) {
     uint8_t checksum = 0;
@@ -69,13 +108,15 @@ namespace {
 
 int main() {
   std::filesystem::remove_all("sim/build-tests/igc-filename");
+  writeToCard(OLD_ENTRY, OLD_ENTRY_TEXT);
+  writeToCard(OLD_TRACK, OLD_TRACK_TEXT);
   sim::Runtime::Options options;
   options.httpPort = 0;
   options.speed = 0;
   options.acceptWarning = true;
   options.exitOnFatalError = true;
   options.statePath = "sim/build-tests/igc-filename/state";
-  options.cardRoot = "sim/build-tests/igc-filename/card";
+  options.cardRoot = CARD;
   sim::runtime().configure(options);
   sim::runtime().boot();
   settings.loadDefaults();
@@ -99,8 +140,14 @@ int main() {
   checkFlight(10 * 60, "235900", "100726", "2026-07-11", "tracks/2026-07-10-XLV-000-03.igc");
   checkFlight(10 * 60, "000100", "110726", "2026-07-11", "tracks/2026-07-11-XLV-000-01.igc");
 
+  // The old file's local date is also a UTC date, so a new flight must not reuse its name.
+  checkOldFlightOpens();
+  checkFlight(-7 * 60, "140000", "140726", "2026-07-14", "tracks/2026-07-14-XLV-000-02.igc");
+  checkFlight(-7 * 60, "030000", "150726", "2026-07-14", "tracks/2026-07-15-XLV-000-01.igc");
+  checkOldFlightOpens();
+
   // Year end, with a part-hour offset.
   checkFlight(5 * 60 + 45, "230000", "311226", "2027-01-01", "tracks/2026-12-31-XLV-000-01.igc");
 
-  puts("IGC filenames match the UTC date in the file and never repeat");
+  puts("IGC filenames match the UTC date in the file and never repeat, and older flights open");
 }
