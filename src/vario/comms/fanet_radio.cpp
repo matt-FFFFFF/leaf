@@ -886,13 +886,3 @@ void FanetRadio::setGroundTrackingMode(const FANET::GroundTrackingPayload::Track
   }
   trackingMode.store(mode.get_enum());
 }
-
-String FanetAddressToString(FANET::Address address) {
-  char buffer[7];
-  snprintf(buffer, sizeof(buffer), "%02X%02X%02X", address.manufacturer(), address.unique() << 8,
-           address.unique() | 0xFF);
-  buffer[6] = '\0';
-  auto ret = String(buffer);
-  ret.toUpperCase();
-  return ret;
-}

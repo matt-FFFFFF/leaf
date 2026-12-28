@@ -53,8 +53,6 @@ void BLE::timerCallback(TimerHandle_t timer) {}
 #ifdef FANET_CAPABLE
 FanetRadio fanetRadio;
 
-String FanetAddressToString(FANET::Address address) { return String("000:000"); }
-
 void FanetRadio::setup() {
   fanetDetected_ = sim::board().fanetPresent;
   state = fanetDetected_ ? FanetRadioState::UNINITIALIZED : FanetRadioState::UNINSTALLED;
