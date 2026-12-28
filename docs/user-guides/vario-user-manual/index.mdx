@@ -379,7 +379,7 @@ Below is an overview of available Leaf settings. For full descriptions of each o
       <li><strong>Beep Volume</strong>: Sets the climb and sink audio volume.</li>
       <li><strong>Vol Shortcut</strong>: When enabled, hold UP or DOWN on a flight page to temporarily adjust vario volume without changing the saved Beep Volume setting.</li>
       <li><strong>Quiet Mode</strong>: Keeps vario beeps silent until the flight timer starts.</li>
-      <li><strong>Sensitivity</strong>: Controls how quickly the vario responds. Higher values feel more immediate.</li>
+      <li><strong>Sensitivity</strong>: Controls how quickly the vario responds. Higher values feel more immediate. See <a href="#vario-sensitivity">Choosing a Sensitivity level</a>.</li>
       <li><strong>ClimbStart</strong>: Sets the climb rate needed before climb beeps begin.</li>
       <li><strong>SinkAlarm</strong>: Sets the descent rate needed before the sink alarm sounds. Select <strong>OFF</strong> to disable sink audio.</li>
       <li><strong>Climb Avg</strong>: Smooths the displayed climb-rate number over up to 20 seconds. Longer averaging makes the number steadier but slower to change. The vario bar and beeps respond as usual.</li>
@@ -387,6 +387,18 @@ Below is an overview of available Leaf settings. For full descriptions of each o
     </ul>
   </div>
 </div>
+
+<h4 id="vario-sensitivity">Choosing a Sensitivity level</h4>
+
+Leaf averages the last few climb readings before it uses them for the beeps, the vario bar and the climb-rate number. Averaging more readings keeps them steadier in rough or weak air, but a change in climb reaches you later. These are the approximate delays:
+
+- **1** (steadiest): averages 1 second of readings, which adds about 0.5 seconds of delay
+- **2**: averages 0.6 seconds, which adds about 0.3 seconds
+- **3** (default): averages 0.3 seconds, which adds just over 0.1 seconds
+- **4**: averages 0.15 seconds, which adds about 0.05 seconds
+- **5** (fastest): no averaging and no added delay
+
+If the beeps feel late when you enter a climb, try a higher level. If they sound jumpy, try a lower one. Sensitivity does not change the climb rates saved in your flight log.
 
 ### Altimeter Settings
 
