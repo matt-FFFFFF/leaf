@@ -6,6 +6,7 @@
 #include <hal/Arduino/ArduinoHal.h>
 #endif
 #include "FreeRTOS.h"
+#include "comms/fanet_timing.h"
 #include "diagnostics/diagnostic_logs.h"
 #include "diagnostics/heap_monitor.h"
 #include "dispatch/message_types.h"
@@ -818,10 +819,8 @@ void FanetRadio::setCurrentLocation(const float& lat, const float& lon, const ui
   // all TX at the same time.
   auto offset = random.range(75, 500);
 
-  // Location update interval is
-  // recommended interval: floor((#neighbors/10 + 1) * 5s)
   m_nextAllowedTrackingTimeMs =
-      ms + offset + floor((protocol->neighborTable().size() / 10.0f + 1) + 5000);
+      ms + offset + fanetTrackingIntervalMs(protocol->neighborTable().size());
 
   // Notify the Tx task that there *may* be packets to process from the manager
   xTaskNotifyGive(x_fanet_tx_task);
