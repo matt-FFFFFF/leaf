@@ -174,6 +174,13 @@ $(BUILD)/runtime_capture_lifecycle_test: $(filter-out $(BUILD)/sim/emulator/main
 test-runtime-lifecycle: $(BUILD)/runtime_capture_lifecycle_test
 	@cd $(ROOT) && $(BUILD)/runtime_capture_lifecycle_test
 
+.PHONY: test-fanet-timing
+$(BUILD)/fanet_timing_test: $(SIM)/tests/fanet_timing.cpp $(ROOT)/src/vario/comms/fanet_timing.h | deps
+	@$(CXX) $(CXXFLAGS) -o $@ $<
+
+test-fanet-timing: $(BUILD)/fanet_timing_test
+	@$(BUILD)/fanet_timing_test
+
 .PHONY: test-developer-logging
 $(BUILD)/developer_logging_test: $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(SIM)/tests/developer_logging.cpp
 	@$(CXX) $(CXXFLAGS) -o $@ $(SIM)/tests/developer_logging.cpp $(filter-out $(BUILD)/sim/emulator/main.o,$(OBJECTS)) $(LDFLAGS)
