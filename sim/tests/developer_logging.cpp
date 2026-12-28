@@ -260,6 +260,12 @@ int main() {
   assert(flightTimer_isRunning() && fanet_log::recording());
   FanetNeighbors neighbors;
   FANET::Address address(0x12, 0x3456);
+  // IDs shown on screen and sent in $PFLAA keep every digit, including leading zeros.
+  assert(FanetAddressToString(address) == "123456");
+  assert(FanetAddressToString(FANET::Address(0xFB, 0x06A0)) == "FB06A0");
+  assert(FanetAddressToString(FANET::Address(0xFB, 0x001F)) == "FB001F");
+  assert(FanetAddressToString(FANET::Address(0x01, 0x0000)) == "010000");
+  assert(FanetAddressToString(FANET::Address(0xFF, 0xFFFF)) == "FFFFFF");
   FANET::NeighbourTable<FANET::Protocol::FANET_MAX_NEIGHBORS> table;
   table.addOrUpdate(address, millis());
   neighbors.updateFromTable(table);
