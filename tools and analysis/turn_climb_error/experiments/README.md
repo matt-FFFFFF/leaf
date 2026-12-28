@@ -8,3 +8,4 @@ and replay programs in the current folder, and are not maintained.
 - `vrep.py`: compares filter variants over the simulated flights.
 - `v_328.py`, `rep328.py`, `v328_pause_rules.patch`: the same flights through the full v3.2.8 path,
   comparing its limits for pausing bias learning with 0.5 g limits and with almost no pause.
+- `repw.py`: compares limits for pausing bias learning in the fix for v3.2.7 and earlier.
